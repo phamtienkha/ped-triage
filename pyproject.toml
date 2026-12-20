@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ped-triage"
-version = "0.1.0"
+version = "0.1.1"
 description = "Age-Resolved Developmental-Kinetic Drug Triage & Standardized 80-Drug Pediatric Oncology Benchmark"
 readme = "README.md"
 requires-python = ">=3.9"

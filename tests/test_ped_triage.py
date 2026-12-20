@@ -17,15 +17,22 @@ def test_benchmark_loads_complete_80_and_60():
 
 def test_exact_m13_reproduction():
     ax1 = pt.evaluate_model(pt.compute_m13_axis1_score, endpoint="infant_dose_shift", subset="full80")
-    dk_full = pt.evaluate_model(pt.compute_m13_dk_zerotrain_score, endpoint="fda_approval", subset="full80")
-    ax2_mod = pt.evaluate_model(pt.compute_m13_axis2_safety_score, endpoint="fda_approval", subset="modern60")
+    dk_ind = pt.evaluate_model(pt.compute_m13_dk_zerotrain_score, endpoint="fda_approval", subset="full80")
+    ax2_ind = pt.evaluate_model(pt.compute_m13_axis2_safety_score, endpoint="fda_approval", subset="modern60")
+    dk_orig = pt.evaluate_model(lambda d: pt.compute_m13_dk_zerotrain_score(d, inductive=False), endpoint="fda_approval", subset="full80")
 
     assert ax1["auroc"] == pytest.approx(0.8967, abs=0.002)
-    assert dk_full["auroc"] == pytest.approx(0.6819, abs=0.002)
-    assert ax2_mod["auroc"] == pytest.approx(0.6787, abs=0.002)
+    assert dk_ind["auroc"] == pytest.approx(0.6981, abs=0.002)
+    assert ax2_ind["auroc"] == pytest.approx(0.6925, abs=0.002)
+    assert dk_orig["auroc"] == pytest.approx(0.6819, abs=0.002)
+    # Single-molecule inductive invariance: scoring row 0 alone must equal scoring row 0 inside full80
+    df80 = pt.load_benchmark("full80")
+    s_batch = pt.compute_m13_dk_zerotrain_score(df80, inductive=True)[0]
+    s_single = pt.compute_m13_dk_zerotrain_score(df80.iloc[[0]], inductive=True)[0]
+    assert s_single == pytest.approx(s_batch, abs=1e-12)
     # Shuffled null controls must be near chance (0.50)
     assert 0.40 <= ax1["shuffled_null_5seed_mean"] <= 0.60
-    assert 0.40 <= dk_full["shuffled_null_5seed_mean"] <= 0.60
+    assert 0.40 <= dk_ind["shuffled_null_5seed_mean"] <= 0.60
 
 
 def test_section5_sanity_perfect_and_random():

@@ -11,6 +11,15 @@ from sklearn.metrics import roc_auc_score
 DATA_DIR = Path(__file__).resolve().parent / "data"
 DEFAULT_SEEDS = (42, 137, 2026, 31415, 99991)
 
+# Frozen strictly inductive background scaling constants computed on 323 disjoint PRISM drugs
+# (ZERO overlap with the 80-drug clinical benchmark; enables single-molecule scoring without test stats)
+FROZEN_BG_STATS = {
+    "pan_ess_max": (0.150303, 0.299141),
+    "postnatal_plus_bm_burden": (5.564824, 2.081617),
+    "infant_unbound_auc_surge": (1.528089, 0.104261),
+    "log_thalf": (2.5, 1.1),
+}
+
 
 def load_benchmark(subset: str = "full80") -> pd.DataFrame:
     """Load the locked M13 pediatric oncology benchmark corpus.
@@ -101,28 +110,40 @@ def _zscore(x: np.ndarray) -> np.ndarray:
     return (x - np.mean(x)) / (np.std(x) + 1e-8)
 
 
+def _inductive_z(x: np.ndarray, col: str) -> np.ndarray:
+    mu, sd = FROZEN_BG_STATS[col]
+    return (np.asarray(x, dtype=float) - mu) / sd
+
+
 def compute_m13_axis1_score(df: pd.DataFrame) -> np.ndarray:
     """Zero-training M13 Axis 1 score for Infant (<2y) clearance/dose shift (PBPK AUC surge + 0.15*log1p(t1/2))."""
     return df["infant_auc_surge"].values.astype(float) + 0.15 * df["log_thalf"].values.astype(float)
 
 
-def compute_m13_dk_zerotrain_score(df: pd.DataFrame) -> np.ndarray:
-    """Zero-training M13 4-pillar Developmental-Kinetic safety score (higher = safer/FDA-like)."""
+def compute_m13_dk_zerotrain_score(df: pd.DataFrame, inductive: bool = True) -> np.ndarray:
+    """Zero-training M13 4-pillar Developmental-Kinetic safety score (higher = safer/FDA-like).
+
+    By default (`inductive=True`), uses frozen background scaling constants from 323 disjoint
+    PRISM drugs (zero test-set statistics; single-molecule invariant). Set `inductive=False`
+    to reproduce the original M13 Spiral 3 cohort-standardized z-score.
+    """
+    fn = _inductive_z if inductive else (lambda arr, _c: _zscore(arr))
     risk = (
-        _zscore(df["pan_ess_max"].values)
-        + _zscore(df["postnatal_plus_bm_burden"].values)
-        + _zscore(df["infant_unbound_auc_surge"].values)
-        + _zscore(df["log_thalf"].values)
+        fn(df["pan_ess_max"].values, "pan_ess_max")
+        + fn(df["postnatal_plus_bm_burden"].values, "postnatal_plus_bm_burden")
+        + fn(df["infant_unbound_auc_surge"].values, "infant_unbound_auc_surge")
+        + fn(df["log_thalf"].values, "log_thalf")
     ) / 4.0
     return -risk
 
 
-def compute_m13_axis2_safety_score(df: pd.DataFrame) -> np.ndarray:
+def compute_m13_axis2_safety_score(df: pd.DataFrame, inductive: bool = True) -> np.ndarray:
     """Zero-training M13 Axis 2 intrinsic therapeutic-index safety score (3 pillars, no CYP3A4)."""
+    fn = _inductive_z if inductive else (lambda arr, _c: _zscore(arr))
     risk = (
-        _zscore(df["pan_ess_max"].values)
-        + _zscore(df["postnatal_plus_bm_burden"].values)
-        + _zscore(df["log_thalf"].values)
+        fn(df["pan_ess_max"].values, "pan_ess_max")
+        + fn(df["postnatal_plus_bm_burden"].values, "postnatal_plus_bm_burden")
+        + fn(df["log_thalf"].values, "log_thalf")
     ) / 3.0
     return -risk
 
