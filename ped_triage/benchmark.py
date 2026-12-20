@@ -22,12 +22,20 @@ FROZEN_BG_STATS = {
 
 
 def load_benchmark(subset: str = "full80") -> pd.DataFrame:
-    """Load the locked M13 pediatric oncology benchmark corpus.
+    """Load the locked pediatric oncology benchmark corpus.
 
     Args:
-        subset: 'full80' (40 FDA/EMA approvals + 40 Phase I/II DLT/dev-tox failures)
-                or 'modern60' (excluding 20 legacy 1960s cytotoxic SOC chemotherapies).
+        subset: 'full80' (original 40 FDA + 40 failures),
+                'modern60' (original 20 modern FDA + 40 failures),
+                'full92' (expanded with 12 openFDA-verified modern approvals: 52 FDA + 40 failures),
+                'modern72' (expanded modern targeted: 32 FDA + 40 failures).
     """
+    if subset in ("full92", "modern72"):
+        path = DATA_DIR / "pediatric_clinical_corpus_92.parquet"
+        if not path.exists():
+            raise FileNotFoundError(f"Bundled 92-drug corpus not found at {path}")
+        df = pd.read_parquet(path)
+        return df.copy() if subset == "full92" else df[df["drug_class"] != "SOC_Chemo"].reset_index(drop=True)
     path = DATA_DIR / "pediatric_clinical_corpus_80.parquet"
     if not path.exists():
         raise FileNotFoundError(f"Bundled benchmark corpus not found at {path}")
@@ -36,7 +44,7 @@ def load_benchmark(subset: str = "full80") -> pd.DataFrame:
         return df.copy()
     if subset == "modern60":
         return df[df["drug_class"] != "SOC_Chemo"].reset_index(drop=True)
-    raise ValueError(f"Unknown subset={subset!r}; choose 'full80' or 'modern60'.")
+    raise ValueError(f"Unknown subset={subset!r}; choose 'full80', 'modern60', 'full92', or 'modern72'.")
 
 
 def bootstrap_auc_ci(

@@ -57,6 +57,18 @@ def test_three_line_smiles_triage_age_inversion():
     assert adol["age_bracket"] == "adolescent_12_18y"
 
 
+def test_expanded_openfda_92_and_72():
+    df92 = pt.load_benchmark("full92")
+    df72 = pt.load_benchmark("modern72")
+    assert len(df92) == 92 and int(df92["fda_approved"].sum()) == 52
+    assert len(df72) == 72 and int(df72["fda_approved"].sum()) == 32
+    r72 = pt.evaluate_model(pt.compute_m13_axis2_safety_score, endpoint="fda_approval", subset="modern72")
+    r92 = pt.evaluate_model(pt.compute_m13_dk_zerotrain_score, endpoint="fda_approval", subset="full92")
+    assert r72["auroc"] == pytest.approx(0.7195, abs=0.002)
+    assert r72["ci95_lo"] >= 0.56
+    assert r92["auroc"] == pytest.approx(0.7024, abs=0.002)
+
+
 def test_leaderboard_holm_significance():
     lb = pt.benchmark_leaderboard("full80")
     fda_rows = lb[lb["endpoint"] == "fda_approval"]
